@@ -10,3 +10,14 @@ Tahapan Projek :
 4. Data Preprocessing
 5. Modelling
 6. Evaluation
+
+## Menjalankan pipeline dan aplikasi
+
+Jalankan perintah dari root proyek di PowerShell:
+
+```powershell
+.\.venv\Scripts\python.exe src\train_pipeline.py
+.\.venv\Scripts\python.exe -m streamlit run app\app.py
+```
+
+Pipeline K-Means final (k=8) disimpan di `models\pipeline_k8.joblib`.
