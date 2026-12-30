@@ -20,11 +20,7 @@ FITUR = [
     "payment_ratio",
     "avg_purchase_per_trx",
 ]
-pipe = joblib.load(MODEL_PATH)
 
-st.title("Segmentasi Nasabah Kartu Kredit")
-
-# kolom: (label, nilai awal, batas maksimum)
 ISIAN = {
     "balance": ("Saldo tagihan", 40.900749, None),
     "balance_frequency": ("Frekuensi saldo diperbarui (0-1)", 0.818182, 1.0),
@@ -40,22 +36,55 @@ ISIAN = {
     "tenure": ("Tenure (bulan)", 12.0, 12.0),
 }
 
+PERSONA = {
+    0: ("Pembelanja One-off",
+        "Tawarkan ubah transaksi besar jadi cicilan; pantau utilisasi."),
+    1: ("Pengguna Pasif",
+        "Aktivasi berbiaya ringan, misalnya autodebit tagihan rutin."),
+    2: ("Penyicil Rajin Bayar Penuh",
+        "Program loyalitas dan retensi."),
+    3: ("Tenure Rendah",
+        "Onboarding, edukasi biaya, tinjau limit setelah 12 bulan."),
+    4: ("Pembelanja Dua Metode",
+        "Pantau utilisasi, early warning, tawarkan cicilan bila perlu."),
+    5: ("Pengguna Tarik Tunai",
+        "Edukasi biaya; utilisasi tinggi: tahan limit, tawarkan cicilan."),
+    6: ("Nasabah Belum Membayar",
+        "Cek status akun dan saldo tersisa sebelum mencoba reaktivasi."),
+    7: ("Pembelanja Menyicil",
+        "Tawaran cicilan yang transparan dan pengingat pembayaran."),
+}
+
+
+@st.cache_resource
+def load_model():
+    return joblib.load(MODEL_PATH)
+
+
+def safe_div(a, b):
+    return a / b if b > 0 else 0
+
+
+pipe = load_model()
+
+st.title("Segmentasi Nasabah Kartu Kredit")
+
 with st.form("form_nasabah"):
     data = {}
     for kolom, (label, awal, maks) in ISIAN.items():
         data[kolom] = st.number_input(
             label, min_value=0.0, max_value=maks, value=awal, format="%.6f"
         )
-    kirim = st.form_submit_button("Prediksi")
+    send = st.form_submit_button("Prediksi")
 
-if kirim:
-    data["payment_ratio"] = (
-        data["payments"] / data["balance"] if data["balance"] > 0 else 0
-    )
-    data["avg_purchase_per_trx"] = (
-        data["purchases"] / data["purchases_trx"]
-        if data["purchases_trx"] > 0
-        else 0
+if send:
+    data["payment_ratio"] = safe_div(data["payments"], data["balance"])
+    data["avg_purchase_per_trx"] = safe_div(
+        data["purchases"], data["purchases_trx"]
     )
     input_data = pd.DataFrame([data])[FITUR]
-    st.success(f"Cluster: {pipe.predict(input_data)[0]}")
+    cluster = int(pipe.predict(input_data)[0])
+    nama, tindakan = PERSONA[cluster]
+
+    st.success(f"Cluster {cluster}: {nama}")
+    st.write(f"Tindakan yang disarankan : {tindakan}")
